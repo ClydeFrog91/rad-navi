@@ -14,7 +14,7 @@ html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 button,label.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid #2a3240;border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:focus-visible,label.btn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
-button.go,.go{background:var(--acc);color:#04130b;border:0;font-weight:700}
+button.go,label.btn.go{background:var(--acc);color:#04130b;border:0;font-weight:700}
 #app{display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
 #top{background:var(--card);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;gap:14px;align-items:center;min-height:96px}
 #top.off{background:var(--warn)}
@@ -38,6 +38,7 @@ button.go,.go{background:var(--acc);color:#04130b;border:0;font-weight:700}
 #start .big{font-size:18px;padding:14px 20px}
 #last{display:none}
 #msg{color:var(--warn)}
+#apk a{color:var(--acc)}
 .me{width:22px;height:22px;border-radius:50%;background:var(--line);border:4px solid #fff;box-shadow:0 0 0 2px var(--line),0 2px 6px #0008}
 .flag{font-weight:800;font-size:12px;background:#fff;color:#000;border-radius:6px;padding:2px 5px;border:2px solid #000;white-space:nowrap}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
@@ -52,6 +53,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
     <label class="btn go big">GPX-Datei öffnen<input type="file" id="file"></label>
     <button id="last" class="big"></button>
   </div>
+  <p id="apk"><a href="https://github.com/ClydeFrog91/rad-navi/releases/latest/download/rad-navi.apk">Android-App herunterladen</a>: GPX-Dateien dann direkt mit „Öffnen mit → Rad-Navi“ starten.</p>
   <p id="msg"></p>
 </div>
 <div id="app">
@@ -196,8 +198,8 @@ function locate(p){
 
 // ---------- Ansage ----------
 let voice=false;
-function say(t){if(!voice||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';speechSynthesis.speak(u)}catch(e){}}
-function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function say(t){if(!voice)return;const A=window.RadNaviAndroid;if(A){try{if(A.speak(t))return}catch(e){}}if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';speechSynthesis.speak(u)}catch(e){}}
+function vib(p){const A=window.RadNaviAndroid;try{if(A){A.vibrate([].concat(p)[0]);return}navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const fmtD=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1).replace('.',',')+' km':(m<100?Math.round(m/5)*5:Math.round(m/10)*10)+' m';
 const spoken=t=>t.replace('→','in').replace(/\s+/g,' ');
 
@@ -324,6 +326,10 @@ const prev=stored();
 if(prev){try{const g=parseGpx(prev);$('last').style.display='inline-flex';$('last').textContent='Weiter: '+g.name}catch(e){}}
 $('last').addEventListener('click',()=>{const s=stored();s&&open(s,false)});
 
+// Android-App: per "Öffnen mit" übergebene GPX-Datei
+window.radNaviCheckAndroid=()=>{try{const t=window.RadNaviAndroid&&window.RadNaviAndroid.takeGpx();if(t){if(sim){clearInterval(sim);sim=null;$('bSim').textContent='Demo'}open(t,true)}}catch(e){$('msg').textContent=e.message}};
+window.radNaviRestartGps=()=>{if(route&&!sim)startGps()};
+if(window.RadNaviAndroid){$('apk').style.display='none';window.radNaviCheckAndroid()}
 $('bFollow').addEventListener('click',()=>{follow=true;if(me)map.setView(me.getLatLng(),Math.max(map.getZoom(),16))});
 $('bVoice').addEventListener('click',()=>{voice=!voice;$('bVoice').textContent=voice?'Ton aus':'Ton an';if(voice)say('Sprachansagen an.')});
 $('bSim').addEventListener('click',()=>route&&toggleSim());

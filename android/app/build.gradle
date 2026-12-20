@@ -1,0 +1,55 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'de.radnavi'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'de.radnavi'
+        minSdk 26
+        targetSdk 35
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName '1.' + (System.getenv('VERSION_CODE') ?: '0')
+    }
+    signingConfigs {
+        // Fester Debug-Schlüssel im Repo (Standardpasswort "android"), damit neue Versionen
+        // sich über die alte installieren lassen. Für einen eigenen Schlüssel die Secrets
+        // KEYSTORE_BASE64 und KEYSTORE_PASSWORD im Repo setzen.
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        release {
+            def ks = System.getenv('KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'radnavi'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // Die Web-App (index.html im Repo-Wurzelordner) wird als Asset eingebaut
+    sourceSets { main { assets.srcDirs += ['build/webassets'] } }
+}
+
+def copyWeb = tasks.register('copyWebApp', Copy) {
+    from(rootProject.file('../index.html'))
+    into(layout.buildDirectory.dir('webassets'))
+}
+tasks.named('preBuild') { dependsOn copyWeb }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

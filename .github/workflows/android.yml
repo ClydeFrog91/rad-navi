@@ -1,0 +1,46 @@
+name: Android-App bauen
+
+on:
+  push:
+    branches: [main, android-app]
+    paths: ['index.html', 'android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Signaturschlüssel
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/radnavi.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/radnavi.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Kein KEYSTORE_BASE64-Secret, APK wird mit Debug-Schlüssel signiert"
+          fi
+      - name: APK bauen
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle -p android assembleRelease --no-daemon
+      - name: Als Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk rad-navi.apk
+          gh release delete app --yes --cleanup-tag || true
+          gh release create app rad-navi.apk --title "Rad-Navi Android-App (Build ${{ github.run_number }})" \
+            --notes "Auf dem Handy herunterladen und installieren. Danach GPX-Datei antippen → Öffnen mit → Rad-Navi." --latest
