@@ -43,6 +43,19 @@ button.go,label.btn.go{background:var(--acc);color:#04130b;border:0;font-weight:
 #map{position:relative}
 #bNorth{position:absolute;top:10px;right:10px;z-index:1000;width:48px;height:48px;padding:0;border-radius:50%;background:#fff;color:#000;border:0;box-shadow:0 2px 6px #0006;font-weight:800}
 #bNorth svg{width:30px;height:30px}
+#bDark{position:absolute;top:68px;right:10px;z-index:1000;width:48px;height:48px;padding:0;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 6px #0006}
+#bDark svg{width:26px;height:26px}
+#zoom{position:absolute;top:126px;right:10px;z-index:1000;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;box-shadow:0 2px 6px #0006}
+#zoom button{width:48px;height:52px;padding:0;border:0;border-radius:0;background:#fff;color:#000;font-size:28px;font-weight:600;line-height:1}
+#zoom button+button{border-top:1px solid #ccd}
+#map.dark #zoom button{background:#2a3240;color:#f3f5f7}
+#map.dark #zoom button+button{border-top-color:#3a4352}
+/* Dunkle Karte: OSM-Kacheln invertiert, Farben zurückgedreht, gedimmt */
+#map.dark{background:#1b1f24}
+#map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+#map.dark #bNorth,#map.dark #bDark{background:#2a3240}
+#map.dark .leaflet-control-attribution{background:#0e1116b0;color:#9aa4b2}
+#map.dark .leaflet-control-attribution a{color:#9aa4b2}
 .flag{font-weight:800;font-size:12px;background:#fff;color:#000;border-radius:6px;padding:2px 5px;border:2px solid #000;white-space:nowrap}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -61,7 +74,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 </div>
 <div id="app">
   <div id="top"><div id="arrow"></div><div><div id="dist">–</div><div id="instr">Warte auf GPS …</div><div id="then"></div></div></div>
-  <div id="map"><button id="bNorth" aria-label="Kartenausrichtung umschalten"><svg viewBox="0 0 30 30"><path d="M15 2l6 14h-12z" fill="#e6261f"/><path d="M15 28l6-12h-12z" fill="#9aa4b2"/><text x="15" y="14.5" font-size="7" text-anchor="middle" fill="#fff" font-family="system-ui" font-weight="800">N</text></svg></button></div>
+  <div id="map"><button id="bNorth" aria-label="Kartenausrichtung umschalten"><svg viewBox="0 0 30 30"><path d="M15 2l6 14h-12z" fill="#e6261f"/><path d="M15 28l6-12h-12z" fill="#9aa4b2"/><text x="15" y="14.5" font-size="7" text-anchor="middle" fill="#fff" font-family="system-ui" font-weight="800">N</text></svg></button><button id="bDark" aria-label="Helle oder dunkle Karte"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="#ffb400"/></svg></button><div id="zoom"><button id="bZin" aria-label="Hineinzoomen">+</button><button id="bZout" aria-label="Herauszoomen">−</button></div></div>
   <div id="bot">
     <div id="stats">
       <div><b id="sRest">–</b><span>Rest</span></div>
@@ -372,6 +385,15 @@ window.radNaviCheckAndroid=()=>{try{const t=window.RadNaviAndroid&&window.RadNav
 window.radNaviRestartGps=()=>{if(route&&!sim)startGps()};
 if(window.RadNaviAndroid){$('apk').style.display='none';window.radNaviCheckAndroid()}
 $('bFollow').addEventListener('click',()=>{follow=true;if(me){map.setZoom(Math.max(map.getZoom(),16),{animate:false});const q=me.getLatLng();applyView({lat:q.lat,lon:q.lng})}});
+// Zoom-Knöpfe: Position bleibt dabei verfolgt
+const zoomBy=d=>{if(!map)return;map.setZoom(map.getZoom()+d,{animate:false});if(follow&&me){const q=me.getLatLng();applyView({lat:q.lat,lon:q.lng})}};
+$('bZin').addEventListener('click',()=>zoomBy(1));
+$('bZout').addEventListener('click',()=>zoomBy(-1));
+// Dunkle Karte (Standard an, Wahl wird gemerkt)
+let darkMap=true;try{darkMap=localStorage.getItem('radnavi.light')!=='1'}catch(e){}
+const setDark=()=>{$('map').classList.toggle('dark',darkMap);$('bDark').setAttribute('aria-pressed',darkMap)};
+setDark();
+$('bDark').addEventListener('click',()=>{darkMap=!darkMap;try{localStorage.setItem('radnavi.light',darkMap?'0':'1')}catch(e){}setDark()});
 $('bNorth').addEventListener('click',()=>{headingUp=!headingUp;try{localStorage.setItem('radnavi.north',headingUp?'0':'1')}catch(e){}const q=me&&me.getLatLng();applyView(q?{lat:q.lat,lon:q.lng}:null)});
 $('bVoice').addEventListener('click',()=>{voice=!voice;$('bVoice').textContent=voice?'Ton aus':'Ton an';if(voice)say('Sprachansagen an.')});
 $('bSim').addEventListener('click',()=>route&&toggleSim());
