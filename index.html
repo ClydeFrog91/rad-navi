@@ -14,7 +14,7 @@ html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 button,label.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid #2a3240;border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:focus-visible,label.btn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
-button.go,.go{background:var(--acc);color:#04130b;border:0;font-weight:700}
+button.go,label.btn.go{background:var(--acc);color:#04130b;border:0;font-weight:700}
 #app{display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
 #top{background:var(--card);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;gap:14px;align-items:center;min-height:96px}
 #top.off{background:var(--warn)}
@@ -38,7 +38,24 @@ button.go,.go{background:var(--acc);color:#04130b;border:0;font-weight:700}
 #start .big{font-size:18px;padding:14px 20px}
 #last{display:none}
 #msg{color:var(--warn)}
-.me{width:22px;height:22px;border-radius:50%;background:var(--line);border:4px solid #fff;box-shadow:0 0 0 2px var(--line),0 2px 6px #0008}
+#apk a{color:var(--acc)}
+.me{width:34px;height:34px}.me svg{width:100%;height:100%;filter:drop-shadow(0 2px 3px #0008)}
+#map{position:relative}
+#bNorth{position:absolute;top:10px;right:10px;z-index:1000;width:48px;height:48px;padding:0;border-radius:50%;background:#fff;color:#000;border:0;box-shadow:0 2px 6px #0006;font-weight:800}
+#bNorth svg{width:30px;height:30px}
+#bDark{position:absolute;top:68px;right:10px;z-index:1000;width:48px;height:48px;padding:0;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 6px #0006}
+#bDark svg{width:26px;height:26px}
+#zoom{position:absolute;top:126px;right:10px;z-index:1000;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;box-shadow:0 2px 6px #0006}
+#zoom button{width:48px;height:52px;padding:0;border:0;border-radius:0;background:#fff;color:#000;font-size:28px;font-weight:600;line-height:1}
+#zoom button+button{border-top:1px solid #ccd}
+#map.dark #zoom button{background:#2a3240;color:#f3f5f7}
+#map.dark #zoom button+button{border-top-color:#3a4352}
+/* Dunkle Karte: OSM-Kacheln invertiert, Farben zurückgedreht, gedimmt */
+#map.dark{background:#1b1f24}
+#map.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+#map.dark #bNorth,#map.dark #bDark{background:#2a3240}
+#map.dark .leaflet-control-attribution{background:#0e1116b0;color:#9aa4b2}
+#map.dark .leaflet-control-attribution a{color:#9aa4b2}
 .flag{font-weight:800;font-size:12px;background:#fff;color:#000;border-radius:6px;padding:2px 5px;border:2px solid #000;white-space:nowrap}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -52,11 +69,12 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
     <label class="btn go big">GPX-Datei öffnen<input type="file" id="file"></label>
     <button id="last" class="big"></button>
   </div>
+  <p id="apk"><a href="https://github.com/ClydeFrog91/rad-navi/releases/latest/download/rad-navi.apk">Android-App herunterladen</a>: GPX-Dateien dann direkt mit „Öffnen mit → Rad-Navi“ starten.</p>
   <p id="msg"></p>
 </div>
 <div id="app">
   <div id="top"><div id="arrow"></div><div><div id="dist">–</div><div id="instr">Warte auf GPS …</div><div id="then"></div></div></div>
-  <div id="map"></div>
+  <div id="map"><button id="bNorth" aria-label="Kartenausrichtung umschalten"><svg viewBox="0 0 30 30"><path d="M15 2l6 14h-12z" fill="#e6261f"/><path d="M15 28l6-12h-12z" fill="#9aa4b2"/><text x="15" y="14.5" font-size="7" text-anchor="middle" fill="#fff" font-family="system-ui" font-weight="800">N</text></svg></button><button id="bDark" aria-label="Helle oder dunkle Karte"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="#ffb400"/></svg></button><div id="zoom"><button id="bZin" aria-label="Hineinzoomen">+</button><button id="bZout" aria-label="Herauszoomen">−</button></div></div>
   <div id="bot">
     <div id="stats">
       <div><b id="sRest">–</b><span>Rest</span></div>
@@ -73,6 +91,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -164,7 +183,7 @@ function arrowSvg(k){
 let map,line,doneLine,me,acc,follow=true,stepLayer;
 function initMap(){
   if(map)return;
-  map=L.map('map',{zoomControl:false,attributionControl:true}).setView([51,10],6);
+  map=L.map('map',{zoomControl:false,attributionControl:true,rotate:true,rotateControl:false,touchRotate:false,pitchDrag:false,shiftKeyRotate:false}).setView([51,10],6);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
   map.on('dragstart',()=>{follow=false;$('bFollow').textContent='Zentrieren'});
 }
@@ -196,12 +215,39 @@ function locate(p){
 
 // ---------- Ansage ----------
 let voice=false;
-function say(t){if(!voice||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';speechSynthesis.speak(u)}catch(e){}}
-function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function say(t){if(!voice)return;const A=window.RadNaviAndroid;if(A){try{if(A.speak(t))return}catch(e){}}if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';speechSynthesis.speak(u)}catch(e){}}
+function vib(p){const A=window.RadNaviAndroid;try{if(A){A.vibrate([].concat(p)[0]);return}navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const fmtD=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1).replace('.',',')+' km':(m<100?Math.round(m/5)*5:Math.round(m/10)*10)+' m';
 const spoken=t=>t.replace('→','in').replace(/\s+/g,' ');
 
+let lastHeadPos=null;
 let announced={}, offCount=0, wasOff=false, lastFix=null, speeds=[];
+// Ausrichtung: Fahrtrichtung oben (Standard) oder Norden oben
+let headingUp=true, heading=null;
+try{headingUp=localStorage.getItem('radnavi.north')!=='1'}catch(e){}
+// eigenes Durchschnittstempo dieser Fahrt (nur Zeit in Bewegung)
+let moveT=0, moveD=0, lastProg=null;
+const DEFAULT_V=18/3.6; // bis genug Daten da sind: 18 km/h
+const meIcon=()=>L.divIcon({className:'',html:'<div class="me"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="#fff"/><path d="M17 5l9 22-9-5-9 5z" fill="#0a5cff"/></svg></div>',iconSize:[34,34],iconAnchor:[17,17]});
+function angDiff(a,b){return ((b-a+540)%360)-180}
+// Punkt auf der Route bei Distanz d
+function routeAt(d){const {pts,cum}=route;let lo=0,hi=cum.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(cum[m]<d)lo=m;else hi=m}const t=(d-cum[lo])/((cum[hi]-cum[lo])||1);return {lat:pts[lo].lat+(pts[hi].lat-pts[lo].lat)*t,lon:pts[lo].lon+(pts[hi].lon-pts[lo].lon)*t}}
+// Ziel-Punkt dist Meter in Richtung brg
+function dest(p,brg,dist){const d=dist/R,b=brg*rad,la=p.lat*rad,lo=p.lon*rad;const la2=Math.asin(Math.sin(la)*Math.cos(d)+Math.cos(la)*Math.sin(d)*Math.cos(b));const lo2=lo+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(la),Math.cos(d)-Math.sin(la)*Math.sin(la2));return {lat:la2/rad,lon:lo2/rad}}
+function applyView(p){
+  if(!map)return;
+  const b=(headingUp&&heading!=null)?-heading:0;
+  if(map.setBearing&&Math.abs(angDiff(map.getBearing?map.getBearing():0,b))>0.5)map.setBearing(b);
+  const arrow=me&&me.getElement()&&me.getElement().querySelector('.me');
+  if(arrow)arrow.style.transform='rotate('+((heading||0)+(map.getBearing?map.getBearing():0))+'deg)';
+  $('bNorth').querySelector('svg').style.transform='rotate('+(map.getBearing?map.getBearing():0)+'deg)';
+  if(follow&&p){
+    // eigene Position ins untere Drittel, damit mehr Strecke voraus sichtbar ist
+    let c=p;
+    if(headingUp&&heading!=null){const z=map.getZoom(),mpp=156543.03*Math.cos(p.lat*rad)/2**z;c=dest(p,heading,map.getSize().y*0.22*mpp)}
+    map.panTo([c.lat,c.lon],{animate:true,duration:.5});
+  }
+}
 function update(pos){
   if(!route)return;
   const c=pos.coords, p={lat:c.latitude,lon:c.longitude};
@@ -210,22 +256,31 @@ function update(pos){
   let v=c.speed;
   if((v==null||isNaN(v))&&lastFix){const dt=(now-lastFix.t)/1000;if(dt>0)v=hav(lastFix.p,p)/dt}
   if(v>25)v=null;
-  lastFix={p,t:now};
+  lastFix={p,t:now,dt:lastFix?(now-lastFix.t)/1000:0};
   if(v!=null&&isFinite(v)){speeds.push(v);if(speeds.length>5)speeds.shift()}
   const spd=speeds.length?speeds.reduce((a,b)=>a+b,0)/speeds.length:0;
 
   const L0=locate(p);
   // Fortschritt nur sprunghaft zurück, wenn wirklich weit weg
   if(L0.off<OFF_M||L0.prog>route.prog-30){route.prog=L0.prog;route.idx=L0.idx}
+  if(lastProg!=null&&lastFix.dt>0&&lastFix.dt<15&&spd>1.2){const dd=route.prog-lastProg;if(dd>0&&dd<lastFix.dt*15){moveD+=dd;moveT+=lastFix.dt}}
+  lastProg=route.prog;
   const off=L0.off>OFF_M&&(c.accuracy||0)<L0.off;
   offCount=off?offCount+1:0;
   const isOff=offCount>=2;
 
   // Marker
   const ll=[p.lat,p.lon];
-  if(!me){me=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:1000}).addTo(map);acc=L.circle(ll,{radius:c.accuracy||10,color:'#0a5cff',weight:1,fillOpacity:.12}).addTo(map);map.setView(ll,17)}
+  if(!me){me=L.marker(ll,{icon:meIcon(),zIndexOffset:1000}).addTo(map);acc=L.circle(ll,{radius:c.accuracy||10,color:'#0a5cff',weight:1,fillOpacity:.12}).addTo(map);map.setView(ll,17)}
   else{me.setLatLng(ll);acc.setLatLng(ll).setRadius(c.accuracy||10)}
-  if(follow)map.panTo(ll,{animate:true});
+  // Fahrtrichtung: auf der Route die Richtung der Strecke voraus, sonst GPS-Kurs
+  let h=null;
+  if(L0.off<OFF_M)h=bearing(routeAt(route.prog),routeAt(Math.min(route.total,route.prog+25)));
+  else if(c.heading!=null&&!isNaN(c.heading)&&(c.speed||0)>1)h=c.heading;
+  else if(lastHeadPos&&hav(lastHeadPos,p)>8)h=bearing(lastHeadPos,p);
+  if(!lastHeadPos||hav(lastHeadPos,p)>8)lastHeadPos=p;
+  if(h!=null)heading=heading==null?h:(heading+angDiff(heading,h)*0.6+360)%360;
+  applyView(p);
   doneLine.setLatLngs(route.pts.slice(0,route.idx+1).map(q=>[q.lat,q.lon]).concat(L0.off<OFF_M?[[p.lat,p.lon]]:[]));
 
   // nächster Hinweis
@@ -264,7 +319,8 @@ function update(pos){
   }
   // Statistik
   $('sRest').textContent=fmtD(rest);
-  const ref=spd>1.5?spd:4.5; // ohne Bewegung mit ~16 km/h rechnen
+  // Durchschnitt aus Fahrzeit in Bewegung (Ampel-Stopps zählen nicht), anfangs 18 km/h
+  const ref=moveT>120&&moveD>300?Math.min(12,Math.max(2.5,moveD/moveT)):DEFAULT_V;
   const eta=new Date(Date.now()+rest/ref*1000);
   $('sEta').textContent=eta.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
   $('sSpd').textContent=(spd*3.6).toFixed(0);
@@ -308,7 +364,7 @@ function open(text,save){
   try{
     const g=parseGpx(text); build(g); if(save)store(text);
     $('start').style.display='none';
-    announced={};offCount=0;wasOff=false;speeds=[];lastFix=null;
+    announced={};offCount=0;wasOff=false;speeds=[];lastFix=null;moveT=0;moveD=0;lastProg=null;heading=null;lastHeadPos=null;
     if(me){me.remove();acc.remove();me=null}
     drawRoute();
     $('instr').textContent='Warte auf GPS …';$('dist').textContent=fmtD(route.total);
@@ -324,7 +380,21 @@ const prev=stored();
 if(prev){try{const g=parseGpx(prev);$('last').style.display='inline-flex';$('last').textContent='Weiter: '+g.name}catch(e){}}
 $('last').addEventListener('click',()=>{const s=stored();s&&open(s,false)});
 
-$('bFollow').addEventListener('click',()=>{follow=true;if(me)map.setView(me.getLatLng(),Math.max(map.getZoom(),16))});
+// Android-App: per "Öffnen mit" übergebene GPX-Datei
+window.radNaviCheckAndroid=()=>{try{const t=window.RadNaviAndroid&&window.RadNaviAndroid.takeGpx();if(t){if(sim){clearInterval(sim);sim=null;$('bSim').textContent='Demo'}open(t,true)}}catch(e){$('msg').textContent=e.message}};
+window.radNaviRestartGps=()=>{if(route&&!sim)startGps()};
+if(window.RadNaviAndroid){$('apk').style.display='none';window.radNaviCheckAndroid()}
+$('bFollow').addEventListener('click',()=>{follow=true;if(me){map.setZoom(Math.max(map.getZoom(),16),{animate:false});const q=me.getLatLng();applyView({lat:q.lat,lon:q.lng})}});
+// Zoom-Knöpfe: Position bleibt dabei verfolgt
+const zoomBy=d=>{if(!map)return;map.setZoom(map.getZoom()+d,{animate:false});if(follow&&me){const q=me.getLatLng();applyView({lat:q.lat,lon:q.lng})}};
+$('bZin').addEventListener('click',()=>zoomBy(1));
+$('bZout').addEventListener('click',()=>zoomBy(-1));
+// Dunkle Karte (Standard an, Wahl wird gemerkt)
+let darkMap=true;try{darkMap=localStorage.getItem('radnavi.light')!=='1'}catch(e){}
+const setDark=()=>{$('map').classList.toggle('dark',darkMap);$('bDark').setAttribute('aria-pressed',darkMap)};
+setDark();
+$('bDark').addEventListener('click',()=>{darkMap=!darkMap;try{localStorage.setItem('radnavi.light',darkMap?'0':'1')}catch(e){}setDark()});
+$('bNorth').addEventListener('click',()=>{headingUp=!headingUp;try{localStorage.setItem('radnavi.north',headingUp?'0':'1')}catch(e){}const q=me&&me.getLatLng();applyView(q?{lat:q.lat,lon:q.lng}:null)});
 $('bVoice').addEventListener('click',()=>{voice=!voice;$('bVoice').textContent=voice?'Ton aus':'Ton an';if(voice)say('Sprachansagen an.')});
 $('bSim').addEventListener('click',()=>route&&toggleSim());
 $('bNew').addEventListener('click',()=>{if(sim){clearInterval(sim);sim=null;$('bSim').textContent='Demo'}stopGps();$('start').style.display='flex';
